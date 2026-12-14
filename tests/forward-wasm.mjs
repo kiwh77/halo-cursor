@@ -761,6 +761,21 @@ test("browser OAuth waits for reauthorization after expiry or an upstream 401", 
   assert.ok(!rejected.calls.includes("stream.head"))
 })
 
+test("usage.query requests reauthorization only for nonrenewable credentials on 401", () => {
+  const browser = {authKind: "oauth", accessToken: "browser-token", expiresAt: 2_000_000_000_000}
+  const api = {...browser, authKind: "api", apiKey: "fixture-key"}
+  const code = "account_origin_authorization_required"
+  for (const [secret, status, expected] of [[browser, 401, code], [browser, 503, undefined], [api, 401, undefined]]) {
+    const run = hostRun({
+      method: "usage.query", params: {}, secret,
+      httpResponses: {"/aiserver.v1.DashboardService/GetCurrentPeriodUsage": {status, chunks: []}},
+    })
+    assert.equal(run.output.error.status, status)
+    assert.equal(run.output.error.code, expected)
+    assert.equal(run.calls.filter(call => call === "http.open").length, 1)
+  }
+})
+
 test("proactive renewal requires a nonempty API key for an API account", () => {
   const soon = {accessToken: "token", expiresAt: 1_700_000_001_000}
   for (const [authKind, key, expected] of [["oauth", "legacy", false], ["api", "  ", false], ["api", "key", true]]) {

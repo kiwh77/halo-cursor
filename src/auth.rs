@@ -308,6 +308,13 @@ fn reauthorization_required(secret: &Value) -> Error {
     error
 }
 
+pub fn usage_error(secret: &Value, error: Error) -> Error {
+    if error.status == Some(401) && renewal_key(secret).is_none() {
+        return reauthorization_required(secret);
+    }
+    error
+}
+
 pub fn expiring(params: &Value) -> Result<bool> {
     let account = sdk::account()?;
     let secret = &account["secret"];
